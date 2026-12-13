@@ -75,6 +75,10 @@ async def resolve_channel(ref: str):
         chat = await tg.call("getChat", chat_id=ref)
     except tg.TgError as e:
         raise ChannelError(f"Kanal topilmadi ({ref}). {bot_name} ni kanalga admin qilib qo'shing, keyin qayta urinib ko'ring. [{e.description}]")
+    if chat.get("type") == "private":
+        raise ChannelError(
+            f"{ref} — bu kanal emas, bot yoki foydalanuvchi. Majburiy obunaga faqat kanal yoki guruh qo'shiladi: "
+            "kanalingiz nomini yozing (masalan @TopqirUz).")
     try:
         member = await tg.call("getChatMember", chat_id=chat["id"], user_id=me)
         status = member.get("status")
