@@ -363,6 +363,14 @@ body.dark .page-head .ar { color: var(--gold); }
 .tr b { color: var(--green-600); font-weight: 800; margin-right: 4px; }
 body.dark .tr b { color: var(--gold); }
 .mode-tr .tr { color: var(--ink); font-size: calc(var(--tr-size) + 1px); }
+/* Arabcha oyatning o'qilishi (lotin harflarida) */
+.rd {
+  font-size: calc(var(--tr-size) + 1px); line-height: 1.6; color: var(--green-600);
+  font-style: italic; font-weight: 600; margin-top: 4px; direction: ltr; text-align: left;
+}
+body.dark .rd { color: var(--gold); }
+.ap-rd { font-style: italic; font-weight: 600; color: var(--green-600); margin: 6px 0; direction: ltr; text-align: left; }
+body.dark .ap-rd { color: var(--gold); }
 
 .loading { display: flex; height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 14px; color: var(--ink-soft); }
 .spinner { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(212, 175, 55, .25); border-top-color: var(--gold); animation: spin 1s linear infinite; }

@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://api.alquran.cloud">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/css/style.css?v=13">
+<link rel="stylesheet" href="/css/style.css?v=14">
 <script>
   // Telegram skripti faqat Telegram ichida yuklanadi: oddiy brauzer va ilovada sahifa telegram.org'ni kutib qolmaydi
   (function () {
@@ -209,6 +209,10 @@
       <div class="seg" id="segFont"><button data-v="-1">A−</button><button data-v="1">A+</button></div>
     </div>
     <div class="setting">
+      <span data-i18n="readingLabel">O'qilishi (lotincha)</span>
+      <label class="switch"><input type="checkbox" id="swRd" checked><span></span></label>
+    </div>
+    <div class="setting">
       <span data-i18n="sound">Varaq ovozi</span>
       <label class="switch"><input type="checkbox" id="swSound" checked><span></span></label>
     </div>
@@ -318,6 +322,7 @@
 <div class="ayah-pop" id="ayahPop" hidden>
   <div class="ap-head"><b id="apTitle"></b><button class="icon-btn close" id="apClose" aria-label="Yopish">✕</button></div>
   <p class="ap-ar" id="apAr"></p>
+  <p class="ap-rd" id="apRd" hidden></p>
   <p class="ap-tr" id="apTr"></p>
   <div class="ap-actions">
     <button class="btn btn-small" id="apCopy" data-i18n="copy">Nusxa olish</button>
@@ -337,6 +342,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="/js/app.js?v=13"></script>
+<script type="module" src="/js/app.js?v=14"></script>
 </body>
 </html>

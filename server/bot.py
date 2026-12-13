@@ -246,10 +246,10 @@ async def _admin_input(msg: dict, user: dict, chat: int) -> bool:
             chat_id, title, link = await subs.resolve_channel(ref)
             await db.add_channel(chat_id, title, link)
             await tg.send(chat, f"✅ <b>{_esc(title)}</b> majburiy obunaga qo'shildi.")
+        except subs.ChannelError as e:
+            await tg.send(chat, "❌ " + _esc(str(e)))
         except tg.TgError as e:
-            why = ("Bot bu kanalda admin emas. Avval botni kanalga admin qiling."
-                   if e.description == "bot_not_admin" else f"Kanal topilmadi: {_esc(str(e.description))}")
-            await tg.send(chat, "❌ " + why)
+            await tg.send(chat, "❌ Telegram xatosi: " + _esc(str(e.description)))
         text, markup = await subs_menu_text_markup()
         await tg.send(chat, text, markup)
         return True

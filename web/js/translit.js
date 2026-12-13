@@ -37,3 +37,44 @@ export function cyrToLat(text) {
   }
   return out;
 }
+
+// ---- Arabcha oyatning o'qilishi (talaffuz) ----
+// Manba: api.alquran.cloud "en.transliteration" (inglizcha imlo) → o'zbek lotin alifbosi
+// Masalan: "Bismillaahir Rahmaanir Raheem" → "Bismillahir Rahmanir Rahiym"
+export function readingUz(src) {
+  if (!src) return "";
+  let s = " " + String(src).replace(/\r/g, "").replace(/\s+/g, " ").trim() + " ";
+  s = s.replace(/(^|[\s-])ly(y)/g, "$1Iy$2"); // manbadagi "lyyaaka" xatosi
+  s = s.replace(/([\s-])A(ll)aa?h/g, "$1A$2oh");                  // Allaah, Allah → Alloh
+  s = s.replace(/([aAuU]l[\s-]?)laah/g, "$1loh");               // huwal laahu → huval lohu
+  const rules = [
+    [/kh/g, "x"], [/Kh/g, "X"], [/gh/g, "gʻ"], [/Gh/g, "Gʻ"],
+    [/th/g, "s"], [/Th/g, "S"], [/dh/g, "z"], [/Dh/g, "Z"], [/zh/g, "z"],
+    [/e{2,}/g, "iy"], [/Ee+/g, "Iy"], [/oo/g, "u"], [/Oo/g, "U"],
+    [/a{2,}/g, "a"], [/A[aA]+/g, "A"], [/i{2,}/g, "iy"], [/u{2,}/g, "u"],
+    [/ai/g, "ay"], [/au/g, "av"],
+    [/w/g, "v"], [/W/g, "V"],
+    [/['`ʻ’‘]/g, "ʼ"], [/ʼ(?=gʻ)|(?<=g)ʼ/g, "ʻ"],
+    [/;/g, ","],
+  ];
+  for (const [re, rep] of rules) s = s.replace(re, rep);
+  s = s.replace(/gʼ/g, "gʻ").replace(/Gʼ/g, "Gʻ");
+  s = s.trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+// Rus tilidagi foydalanuvchilar uchun — xuddi shu o'qilish kirill harflarida
+const RU = [
+  ["shsh", "шш"], ["sh", "ш"], ["Sh", "Ш"], ["gʻ", "г"], ["Gʻ", "Г"], ["ya", "я"], ["Ya", "Я"], ["yu", "ю"], ["Yu", "Ю"],
+  ["iy", "ий"], ["j", "дж"], ["J", "Дж"],
+];
+const RU1 = { a: "а", b: "б", d: "д", e: "е", f: "ф", g: "г", h: "х", x: "х", i: "и", k: "к", l: "л", m: "м", n: "н",
+  o: "о", p: "п", q: "к", r: "р", s: "с", t: "т", u: "у", v: "в", y: "й", z: "з", c: "к" };
+export function readingRu(uzLatin) {
+  let s = uzLatin || "";
+  for (const [a, b] of RU) s = s.split(a).join(b);
+  return s.replace(/[A-Za-z]/g, (c) => {
+    const r = RU1[c.toLowerCase()];
+    return r ? (c === c.toLowerCase() ? r : r.toUpperCase()) : c;
+  });
+}

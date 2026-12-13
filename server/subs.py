@@ -8,6 +8,11 @@ from . import telegram as tg
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()}
 _cache: dict[tuple, tuple[float, bool]] = {}
 _bot_id = None
+_bot_username = None
+
+
+class ChannelError(Exception):
+    """Admin panelga ko'rsatiladigan tushunarli xato."""
 
 
 def is_admin_user(user: dict | None) -> bool:
@@ -17,9 +22,10 @@ def is_admin_user(user: dict | None) -> bool:
 
 
 async def bot_id() -> int:
-    global _bot_id
+    global _bot_id, _bot_username
     if _bot_id is None:
-        _bot_id = (await tg.call("getMe"))["id"]
+        me = await tg.call("getMe")
+        _bot_id, _bot_username = me["id"], me.get("username")
     return _bot_id
 
 
@@ -49,21 +55,46 @@ async def missing_channels(user_id: int, fresh: bool = False) -> list[dict]:
 
 async def resolve_channel(ref: str):
     """@username, t.me havola yoki -100... ID bo'yicha kanalni topadi va bot adminligini tekshiradi."""
-    ref = ref.strip()
-    for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
-        if ref.startswith(prefix):
-            ref = "@" + ref[len(prefix):].split("/")[0]
+    ref = (ref or "").strip().rstrip("/")
+    if not ref:
+        raise ChannelError("Kanal nomini yozing: @kanal_nomi, t.me/kanal_nomi yoki -100... ID")
+    for prefix in ("https://t.me/", "http://t.me/", "t.me/", "https://telegram.me/", "telegram.me/"):
+        if ref.lower().startswith(prefix):
+            ref = ref[len(prefix):].split("/")[0].split("?")[0]
+            if ref.startswith("+") or ref.lower() == "joinchat":
+                raise ChannelError("Yopiq kanal havolasi (t.me/+...) bilan topib bo'lmaydi. Kanal ID raqamini (-100...) yozing.")
+            ref = "@" + ref
     if not ref.startswith("@") and not ref.lstrip("-").isdigit():
         ref = "@" + ref
-    chat = await tg.call("getChat", chat_id=ref)
+    if ref.lstrip("-").isdigit() and not ref.startswith("-"):
+        ref = "-100" + ref  # foydalanuvchi ID'ni -100'siz yozgan bo'lsa
+
     me = await bot_id()
-    member = await tg.call("getChatMember", chat_id=chat["id"], user_id=me)
-    if member.get("status") != "administrator":
-        raise tg.TgError(400, "bot_not_admin")
+    bot_name = f"@{_bot_username}" if _bot_username else "bot"
+    try:
+        chat = await tg.call("getChat", chat_id=ref)
+    except tg.TgError as e:
+        raise ChannelError(f"Kanal topilmadi ({ref}). {bot_name} ni kanalga admin qilib qo'shing, keyin qayta urinib ko'ring. [{e.description}]")
+    try:
+        member = await tg.call("getChatMember", chat_id=chat["id"], user_id=me)
+        status = member.get("status")
+    except tg.TgError as e:
+        status = f"xato: {e.description}"
+    if status not in ("administrator", "creator"):
+        raise ChannelError(
+            f"{bot_name} «{chat.get('title') or ref}» kanalida admin emas (holati: {status}). "
+            f"Kanal → Administratorlar → Admin qo'shish → {bot_name} ni tanlang va saqlang. "
+            "Boshqa botni emas, aynan shu botni admin qiling.")
+
     if chat.get("username"):
         link = f"https://t.me/{chat['username']}"
     else:
-        link = chat.get("invite_link") or (await tg.call("createChatInviteLink", chat_id=chat["id"], name="Quron bot"))["invite_link"]
+        link = chat.get("invite_link")
+        if not link:
+            try:
+                link = (await tg.call("createChatInviteLink", chat_id=chat["id"], name="Quron bot"))["invite_link"]
+            except tg.TgError:
+                raise ChannelError(f"Yopiq kanal uchun havola yaratib bo'lmadi: {bot_name} ga «Foydalanuvchilarni taklif qilish» huquqini bering.")
     return str(chat["id"]), chat.get("title") or ref, link
 
 

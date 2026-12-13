@@ -1,8 +1,8 @@
 // Qur'on ma'lumotlari: api.alquran.cloud (Madina mushafi, 604 sahifa)
-import { cyrToLat } from "./translit.js?v=13";
+import { cyrToLat, readingUz, readingRu } from "./translit.js?v=14";
 
 const API = "https://api.alquran.cloud/v1";
-const EDITIONS = { ar: "quran-uthmani", uz: "uz.sodik", ru: "ru.kuliev" };
+const EDITIONS = { ar: "quran-uthmani", uz: "uz.sodik", ru: "ru.kuliev", rd: "en.transliteration" };
 const mem = new Map();
 
 async function getJSON(url, tries = 3) {
@@ -100,21 +100,31 @@ async function fetchEdition(page, ed) {
   return p;
 }
 
-export async function loadPage(page, lang) {
-  const [ar, tr] = await Promise.all([
+// withReading: arabcha oyatning o'qilishi (o'zbek lotin / rus kirill harflarida)
+export async function loadPage(page, lang, withReading = false) {
+  const [ar, tr, rd] = await Promise.all([
     fetchEdition(page, EDITIONS.ar),
     fetchEdition(page, EDITIONS[lang] || EDITIONS.uz),
+    withReading ? fetchEdition(page, EDITIONS.rd).catch(() => []) : [],
   ]);
-  return ar.map((a, i) => ({
-    ...a,
-    ar: stripBasmala(a.t, a.s, a.n),
-    tr: tr[i] ? (lang === "uz" ? cyrToLat(tr[i].t) : tr[i].t) : "",
-  }));
+  return ar.map((a, i) => {
+    let reading = "";
+    if (rd[i]) {
+      reading = readingUz(rd[i].t);
+      if (lang === "ru") reading = readingRu(reading);
+    }
+    return {
+      ...a,
+      ar: stripBasmala(a.t, a.s, a.n),
+      tr: tr[i] ? (lang === "uz" ? cyrToLat(tr[i].t) : tr[i].t) : "",
+      rd: reading,
+    };
+  });
 }
 
-export function prefetch(page, lang) {
+export function prefetch(page, lang, withReading = false) {
   if (page < 1 || page > 604) return;
-  loadPage(page, lang).catch(() => {});
+  loadPage(page, lang, withReading).catch(() => {});
 }
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";

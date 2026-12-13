@@ -1,10 +1,10 @@
 // Qur'oni Karim — Erkinov loyihasi. Sayt, Telegram Mini App va PWA uchun yagona ilova.
-import { loadMeta, loadPage, prefetch, juzOfPage, toArabicNum } from "./quran.js?v=13";
-import { SURAH_NAMES } from "./surahs.js?v=13";
-import { STR, tr } from "./i18n.js?v=13";
-import { startSky } from "./sky.js?v=13";
-import { initExtras } from "./extras.js?v=13";
-import { initSections } from "./sections.js?v=13";
+import { loadMeta, loadPage, prefetch, juzOfPage, toArabicNum } from "./quran.js?v=14";
+import { SURAH_NAMES } from "./surahs.js?v=14";
+import { STR, tr } from "./i18n.js?v=14";
+import { startSky } from "./sky.js?v=14";
+import { initExtras } from "./extras.js?v=14";
+import { initSections } from "./sections.js?v=14";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -22,6 +22,7 @@ const urlPage = parseInt(new URLSearchParams(location.search).get("p"), 10);
 const S = {
   lang: store.get("lang", (navigator.language || "").startsWith("ru") ? "ru" : "uz"),
   mode: store.get("mode", "ar"),          // ar | both | tr
+  rd: store.get("rd", true),              // arabcha oyatning o'qilishi (talaffuz)
   dark: store.get("dark", IN_TG ? TG.colorScheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches),
   lamp: store.get("lamp", false),
   sound: store.get("sound", true),
@@ -201,6 +202,7 @@ function applyLook() {
   document.documentElement.style.setProperty("--tr-size", `${Math.max(12, (innerWidth < 480 ? 15 : 16) + S.font)}px`);
   $("#swSound").checked = S.sound;
   $("#swLamp").checked = S.lamp;
+  if ($("#swRd")) $("#swRd").checked = S.rd;
   $$("#segMode button").forEach((b) => b.classList.toggle("active", b.dataset.v === S.mode));
   $("#modeIcon").textContent = { ar: "ع", both: "ع+", tr: "Aa" }[S.mode];
   document.querySelector('meta[name="theme-color"]').content = S.dark ? "#030a09" : "#0b3d33";
@@ -231,7 +233,15 @@ function pageHTML(page, ayahs) {
   let body = "";
   const modeClass = `mode-${S.mode}`;
 
-  if (S.mode === "ar") {
+  const rdHTML = (a) => (S.rd && a.rd ? `<div class="rd">${esc(a.rd)}</div>` : "");
+  if (S.mode === "ar" && S.rd) {
+    // Arabcha + o'qilishi: har oyat alohida, tagida o'zbekcha o'qilishi
+    for (const a of ayahs) {
+      if (a.n === 1) body += surahHeadHTML(a.s);
+      const key = `${a.s}:${a.n}`;
+      body += `<div class="pair"><div class="ar-flow"><span class="ayah${key === last ? " last" : ""}" data-k="${key}">${esc(a.ar)}</span><span class="anum">${toArabicNum(a.n)}</span>${a.sajda ? " ۩" : ""}</div>${rdHTML(a)}</div>`;
+    }
+  } else if (S.mode === "ar") {
     let flow = "";
     for (const a of ayahs) {
       if (a.n === 1) {
@@ -249,7 +259,7 @@ function pageHTML(page, ayahs) {
       const key = `${a.s}:${a.n}`;
       const arPart = S.mode === "both"
         ? `<div class="ar-flow"><span class="ayah${key === last ? " last" : ""}" data-k="${key}">${esc(a.ar)}</span><span class="anum">${toArabicNum(a.n)}</span>${a.sajda ? " ۩" : ""}</div>` : "";
-      body += `<div class="pair">${arPart}<div class="tr ${S.mode === "tr" ? "ayah" : ""}" ${S.mode === "tr" ? `data-k="${key}"` : ""}><b>${a.s}:${a.n}</b>${esc(a.tr)}</div></div>`;
+      body += `<div class="pair">${arPart}${S.mode === "both" ? rdHTML(a) : ""}<div class="tr ${S.mode === "tr" ? "ayah" : ""}" ${S.mode === "tr" ? `data-k="${key}"` : ""}><b>${a.s}:${a.n}</b>${esc(a.tr)}</div></div>`;
     }
   }
   return `<div class="page-inner ${modeClass}"><div class="page-frame">
@@ -299,9 +309,9 @@ function updateToday() {
 }
 
 async function preparePage(page) {
-  const key = `${page}:${S.lang}:${S.mode}`;
+  const key = `${page}:${S.lang}:${S.mode}:${S.rd ? 1 : 0}`;
   if (S.ready.has(key)) return S.ready.get(key);
-  const ayahs = await loadPage(page, S.lang);
+  const ayahs = await loadPage(page, S.lang, S.rd && S.mode !== "tr");
   const prepared = { ayahs, html: pageHTML(page, ayahs) };
   S.ready.set(key, prepared);
   if (S.ready.size > 12) S.ready.delete(S.ready.keys().next().value);
@@ -355,7 +365,7 @@ async function renderPage(page, dir) {
     let html;
     const loader = setTimeout(() => { if (!dir || !prevHTML) pageEl.innerHTML = loadingHTML(); }, 150);
     try {
-      if (!dir) S.ready.delete(`${page}:${S.lang}:${S.mode}`); // rejim/til o'zgarganda yangidan chizamiz
+      if (!dir) S.ready.delete(`${page}:${S.lang}:${S.mode}:${S.rd ? 1 : 0}`); // rejim/til o'zgarganda yangidan chizamiz
       const prepared = await preparePage(page);
       ayahs = prepared.ayahs;
       html = prepared.html;
@@ -487,6 +497,7 @@ function openAyah(key) {
   $("#apTitle").textContent = `${surahLabel(a.s)} · ${a.s}:${a.n}${a.sajda ? " · " + t("sajda") : ""}`;
   $("#apAr").textContent = a.ar;
   $("#apTr").textContent = a.tr;
+  if ($("#apRd")) { $("#apRd").textContent = a.rd || ""; $("#apRd").hidden = !(S.rd && a.rd); }
   $("#ayahPop").hidden = false;
   haptic("light");
 }
@@ -753,6 +764,11 @@ function bind() {
   $("#btnLamp").onclick = () => setLamp(!S.lamp);
   $("#swLamp").onchange = (e) => setLamp(e.target.checked);
   $("#swSound").onchange = (e) => { S.sound = e.target.checked; store.set("sound", S.sound); };
+  $("#swRd").onchange = (e) => {
+    S.rd = e.target.checked; store.set("rd", S.rd);
+    if (S.rd && S.mode === "tr") { S.mode = "both"; store.set("mode", S.mode); }
+    applyLook(); renderPage(targetPage(), null); haptic();
+  };
   $("#btnSurahs").onclick = () => { renderList(); openSheet("#sheetSurahs"); };
   $("#btnMenu").onclick = () => { renderStats(); renderTgBox(); $("#installRow").hidden = !!isStandalone(); openSheet("#sheetMenu"); };
   $("#btnGoto").onclick = () => {
@@ -863,7 +879,7 @@ function bind() {
       const dir = dx > 0 ? 1 : -1;
       const target = S.page + dir;
       if (target < 1 || target > TOTAL || S.busy) { drag = null; haptic("rigid"); return; }
-      const ready = S.ready.get(`${target}:${S.lang}:${S.mode}`);
+      const ready = S.ready.get(`${target}:${S.lang}:${S.mode}:${S.rd ? 1 : 0}`);
       if (!ready) { drag = null; go(dir); return; }
       Object.assign(drag, { active: true, dir, target, ready, x0: e.clientX - Math.sign(dx) * 12 });
       S.busy = true;

@@ -190,7 +190,12 @@ async function loadChannels(method, extra) {
   $("#channels").innerHTML = list.length ? `<table>${list.map((c) => `<tr><td>📢 <b>${esc(c.title)}</b></td><td><a href="${esc(c.link)}" target="_blank" style="color:var(--gold2)">${esc(c.link)}</a></td>
     <td><button class="btn" data-rm="${esc(c.chat_id)}" style="padding:5px 10px">🗑</button></td></tr>`).join("")}</table>` : "Hozircha kanal yo'q — majburiy obuna o'chiq.";
 }
-$("#chAdd").onclick = async () => { const v = $("#chRef").value.trim(); if (!v) return; await loadChannels("POST", v); $("#chRef").value = ""; };
+$("#chAdd").onclick = async () => {
+  const v = $("#chRef").value.trim(); if (!v) { $("#chErr").textContent = "Kanal nomini yozing: @kanal_nomi"; return; }
+  $("#chErr").textContent = "Tekshirilmoqda...";
+  await loadChannels("POST", v);
+  if (!$("#chErr").textContent) $("#chRef").value = ""; // xato bo'lsa yozilgan nom qoladi
+};
 $("#channels").onclick = (e) => { const id = e.target.dataset?.rm; if (id && confirm("Kanal o'chirilsinmi?")) loadChannels("DELETE", id); };
 let poll;
 async function loadAll() {

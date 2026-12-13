@@ -290,9 +290,10 @@ async def admin_channels(request: Request):
         data = await body(request)
         try:
             chat_id, title, link = await subs.resolve_channel(str(data.get("ref") or ""))
+        except subs.ChannelError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
         except tg.TgError as e:
-            msg = "Bot bu kanalda admin emas" if e.description == "bot_not_admin" else f"Kanal topilmadi: {e.description}"
-            return JSONResponse({"error": msg}, status_code=400)
+            return JSONResponse({"error": f"Telegram xatosi: {e.description}"}, status_code=400)
         await db.add_channel(chat_id, title, link)
     elif request.method == "DELETE":
         await db.remove_channel(request.query_params.get("id", ""))
